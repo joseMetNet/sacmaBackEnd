@@ -1,5 +1,7 @@
 import z from "zod";
 
+const orderItemDetailQuantitySchema = z.coerce.number().multipleOf(0.01);
+
 export const idOrderItemSchema = z.object({
   idOrderItem: z.coerce.number()
 });
@@ -55,7 +57,7 @@ export const createOrderItemSchema = z.object({
 export const createOrderItemDetailSchema = z.object({
   idOrderItem: z.coerce.number(),
   idInput: z.coerce.number(),
-  quantity: z.coerce.number(),
+  quantity: orderItemDetailQuantitySchema,
   createdAt: z.string().optional(),
   updatedAt: z.string().optional()
 });
@@ -88,7 +90,7 @@ export const updateOrderItemDetailSchema = z.object({
   idOrderItemDetail: z.coerce.number(),
   idOrderItem: z.coerce.number().optional(),
   idInput: z.coerce.number().optional(),
-  quantity: z.coerce.number().optional(),
+  quantity: orderItemDetailQuantitySchema.optional(),
   shouldUpdateInventory: z.coerce.boolean().optional(),
   idWarehouse: z.coerce.number().optional(),
   remarks: z.string().optional(),

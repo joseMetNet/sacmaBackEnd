@@ -27,7 +27,7 @@ OrderItemDetail.init({
     allowNull: false
   },
   quantity: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.DECIMAL(18, 2),
     allowNull: false
   },
   createdAt: {
