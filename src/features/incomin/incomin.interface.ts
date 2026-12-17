@@ -23,6 +23,7 @@ export interface CreateDTO {
   idExpenditureType: number;
   idCostCenterProject?: number;
   idInvoice?: number;
+  idCollectionAccount?: number;
   description: string;
   value: string;
   documentUrl?: string;
@@ -65,6 +66,7 @@ export interface UpdateDTO {
   idExpenditureType?: number;
   idCostCenterProject?: number;
   idInvoice?: number;
+  idCollectionAccount?: number;
   description?: string;
   value?: string;
   documentUrl?: string;

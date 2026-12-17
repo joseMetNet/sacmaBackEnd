@@ -204,6 +204,93 @@ export class InvoiceRepository {
     return invoicesItems;
   }
 
+  async getBillingKpis(params: {
+    currentYear: number;
+    currentMonth: number;
+    previousYear: number;
+    previousMonth: number;
+    idCostCenterProject?: number;
+  }): Promise<{
+    registeredInvoicesCount: number;
+    currentMonthBilling: number;
+    currentMonthCount: number;
+    previousMonthBilling: number;
+    previousMonthCount: number;
+    annualBilling: number;
+    annualCount: number;
+  }> {
+    const projectFilterSql =
+      params.idCostCenterProject !== undefined
+        ? "WHERE i.idCostCenterProject = :idCostCenterProject"
+        : "";
+
+    const query = `
+      WITH InvoiceTotals AS (
+        SELECT
+          i.idInvoice,
+          i.createdAt,
+          ISNULL(
+            SUM(
+              ISNULL(CAST(invItem.invoicedQuantity AS FLOAT), 0) *
+              ISNULL(CAST(pi.unitPrice AS FLOAT), 0)
+            ),
+            0
+          ) AS invoiceTotal
+        FROM mvp1.TB_Invoice i
+        LEFT JOIN mvp1.TB_InvoiceProjectItem invItem
+          ON invItem.idInvoice = i.idInvoice
+         AND invItem.contract = i.contract
+        LEFT JOIN mvp1.TB_ProjectItem pi
+          ON pi.idProjectItem = invItem.idProjectItem
+         AND pi.contract = i.contract
+        ${projectFilterSql}
+        GROUP BY i.idInvoice, i.createdAt
+      )
+      SELECT
+        COUNT(*) AS registeredInvoicesCount,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear AND MONTH(createdAt) = :currentMonth THEN invoiceTotal ELSE 0 END), 0) AS currentMonthBilling,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear AND MONTH(createdAt) = :currentMonth THEN 1 ELSE 0 END), 0) AS currentMonthCount,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :previousYear AND MONTH(createdAt) = :previousMonth THEN invoiceTotal ELSE 0 END), 0) AS previousMonthBilling,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :previousYear AND MONTH(createdAt) = :previousMonth THEN 1 ELSE 0 END), 0) AS previousMonthCount,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear THEN invoiceTotal ELSE 0 END), 0) AS annualBilling,
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear THEN 1 ELSE 0 END), 0) AS annualCount
+      FROM InvoiceTotals;
+    `;
+
+    type KpiRow = {
+      registeredInvoicesCount: number;
+      currentMonthBilling: number;
+      currentMonthCount: number;
+      previousMonthBilling: number;
+      previousMonthCount: number;
+      annualBilling: number;
+      annualCount: number;
+    };
+
+    const [row] = await dbConnection.query<KpiRow>(query, {
+      replacements: {
+        currentYear: params.currentYear,
+        currentMonth: params.currentMonth,
+        previousYear: params.previousYear,
+        previousMonth: params.previousMonth,
+        ...(params.idCostCenterProject !== undefined
+          ? { idCostCenterProject: params.idCostCenterProject }
+          : {}),
+      },
+      type: QueryTypes.SELECT,
+    });
+
+    return {
+      registeredInvoicesCount: Number(row?.registeredInvoicesCount ?? 0),
+      currentMonthBilling: Number(row?.currentMonthBilling ?? 0),
+      currentMonthCount: Number(row?.currentMonthCount ?? 0),
+      previousMonthBilling: Number(row?.previousMonthBilling ?? 0),
+      previousMonthCount: Number(row?.previousMonthCount ?? 0),
+      annualBilling: Number(row?.annualBilling ?? 0),
+      annualCount: Number(row?.annualCount ?? 0),
+    };
+  }
+
   // async deleteCostCenterProject(id: number): Promise<number> {
   //   return await CostCenterProject.destroy({
   //     where: { idCostCenterProject: id }

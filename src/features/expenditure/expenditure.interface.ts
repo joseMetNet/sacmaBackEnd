@@ -6,6 +6,8 @@ export interface FindAllDTO {
   idCostCenterProject?: number;
   month?: number;
   year?: number;
+  sortBy?: "idExpenditure" | "date";
+  sortDirection?: "ASC" | "DESC" | "asc" | "desc";
 }
 
 export interface FindAllExpenditureItemDTO {

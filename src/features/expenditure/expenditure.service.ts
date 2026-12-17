@@ -18,7 +18,13 @@ export class ExpenditureService {
     try {
       const { page, pageSize, limit, offset } = findPagination(request);
       const filter = this.buildFilter(request);
-      const expenditures = await this.expenditureRepository.findAll(limit, offset, filter);
+      const expenditures = await this.expenditureRepository.findAll(
+        limit,
+        offset,
+        filter,
+        request.sortBy,
+        request.sortDirection
+      );
 
       const response = {
         data: expenditures.rows,

@@ -1,4 +1,4 @@
-import { QueryTypes } from "sequelize";
+import { literal, Order, QueryTypes } from "sequelize";
 import { dbConnection } from "../../config";
 import { CostCenterProject } from "../cost-center";
 import { ExpenditureItem } from "./expenditure-item.model";
@@ -10,8 +10,24 @@ export class ExpenditureRepository {
   async findAll(
     limit: number,
     offset: number,
-    filter: { [key: string]: any }
+    filter: { [key: string]: any },
+    sortBy?: "idExpenditure" | "date",
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc"
   ) {
+    const direction: "ASC" | "DESC" =
+      sortDirection?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    const order: Order =
+      sortBy === "date"
+        ? [
+            [
+              literal("COALESCE([Expenditure].[refundRequestDate], [Expenditure].[createdAt])"),
+              direction,
+            ],
+            ["idExpenditure", direction],
+          ]
+        : [["idExpenditure", direction]];
+
     return Expenditure.findAndCountAll({
       include: [
         {
@@ -27,9 +43,7 @@ export class ExpenditureRepository {
       limit,
       offset,
       where: filter,
-      order: [
-        ["idExpenditure", "DESC"]  // Order by ID to show most recently inserted records first
-      ],
+      order,
     });
   }
 

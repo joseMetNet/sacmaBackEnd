@@ -3,12 +3,14 @@ import { dbConnection } from "../../config";
 import { ExpenditureType } from "../expenditure/expendityre-type.model";
 import { CostCenterProject } from "../cost-center";
 import { Invoice } from "../invoice/invoice.model";
+import { CollectionAccount } from "../collection-account/collection-account.model";
 
 export class Incomin extends Model {
   declare idIncome: number;
   declare idExpenditureType: number;
   declare idCostCenterProject: number;
   declare idInvoice: number;
+  declare idCollectionAccount?: number | null;
   declare description: string;
   declare value: string;
   declare documentUrl: string;
@@ -43,6 +45,10 @@ Incomin.init(
       allowNull: true,
     },
     idInvoice: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    idCollectionAccount: {
       type: DataTypes.INTEGER,
       allowNull: true,
     },
@@ -143,4 +149,9 @@ Incomin.hasOne(CostCenterProject, {
 Incomin.hasOne(Invoice, {
   sourceKey: "idInvoice",
   foreignKey: "idInvoice",
+});
+
+Incomin.hasOne(CollectionAccount, {
+  sourceKey: "idCollectionAccount",
+  foreignKey: "idCollectionAccount",
 });

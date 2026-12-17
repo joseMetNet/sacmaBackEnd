@@ -9,6 +9,7 @@ import * as dtos from "./incomin.interface";
 import { Incomin } from "./incomin.model";
 import { ExpenditureType } from "../expenditure/expendityre-type.model";
 import { Invoice } from "../invoice/invoice.model";
+import { CollectionAccount } from "../collection-account/collection-account.model";
 
 export class IncominRepository {
   async findAll(
@@ -28,6 +29,10 @@ export class IncominRepository {
         },
         {
           model: Invoice,
+          required: false,
+        },
+        {
+          model: CollectionAccount,
           required: false,
         },
       ],
@@ -91,6 +96,10 @@ export class IncominRepository {
           model: Invoice,
           required: false,
         },
+        {
+          model: CollectionAccount,
+          required: false,
+        },
       ],order: [["createdAt", "DESC"]],
     });
     // return Incomin.findAll();
@@ -109,6 +118,10 @@ export class IncominRepository {
         },
         {
           model: Invoice,
+          required: false,
+        },
+        {
+          model: CollectionAccount,
           required: false,
         },
       ],

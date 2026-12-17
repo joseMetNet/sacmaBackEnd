@@ -1,4 +1,5 @@
 import { Application, Router } from "express";
+import { verifyToken } from "../../middlewares";
 import { InvoiceRepository } from "./invoice.repository";
 import { InvoiceService } from "./invoice.service";
 import { InvoiceController } from "./invoice.controller";
@@ -15,6 +16,7 @@ export function invoiceRoutes(app: Application): void {
   router.get("/v1/list-invoice-by-idCostcenterProject/:idCostCenterProject", controller.listInvoicesContracts.bind(controller));
   router.get("/v1/invoice", controller.findAll);
   router.get("/v1/invoice/status", controller.findAllInvoiceStatus);
+  router.get("/v1/invoice/kpis", [verifyToken], controller.getBillingKpis);
   router.get("/v1/invoice/:idInvoice", controller.findById);
 
   // POST routes
@@ -138,6 +140,29 @@ export function invoiceRoutes(app: Application): void {
  *             schema:
  *               $ref: '#/components/schemas/failedResponse'
 */
+
+/**
+ * @openapi
+ * /v1/invoice/kpis:
+ *   get:
+ *     tags: [Invoice]
+ *     summary: Get billing KPIs (current month, previous month, annual, registered count)
+ *     parameters:
+ *       - in: query
+ *         name: idCostCenterProject
+ *         schema:
+ *           type: integer
+ *         description: Optional project filter
+ *     responses:
+ *       200:
+ *         description: Aggregated billing KPIs from TB_Invoice
+ *       400:
+ *         description: Bad request
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
 
 /**
  * @openapi

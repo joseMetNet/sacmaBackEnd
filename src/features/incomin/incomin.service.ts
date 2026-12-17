@@ -7,6 +7,7 @@ import { ResponseEntity } from "../employee/interface";
 import { BuildResponse } from "../../utils/build-response";
 import { findPagination, StatusCode } from "../../utils/general.interfase";
 import { deleteFile, uploadFile } from "../../utils";
+import { syncCollectionAccountStatuses } from "../../jobs/collection-account.job";
 import sequelize from "sequelize";
 
 export class IncominService {
@@ -134,6 +135,11 @@ export class IncominService {
                 expenditure.documentUrl = `https://sacmaback.blob.core.windows.net/expenditure/${identifier}.pdf`;
                 expenditure = await expenditure.save();
             }
+            if (request.idCollectionAccount) {
+                await syncCollectionAccountStatuses().catch((jobErr) =>
+                    console.error("Error syncing collection account status after income create:", jobErr)
+                );
+            }
             return BuildResponse.buildSuccessResponse(StatusCode.ResourceCreated, expenditure);
         } catch (error) {
             console.error("An error occurred while trying to create expenditure", error);
@@ -175,6 +181,9 @@ export class IncominService {
             expenditure.idExpenditureType = request.idExpenditureType || expenditure.idExpenditureType;
             expenditure.idCostCenterProject = request.idCostCenterProject || expenditure.idCostCenterProject;
             expenditure.idInvoice = request.idInvoice || expenditure.idInvoice;
+            if (request.idCollectionAccount !== undefined) {
+                expenditure.idCollectionAccount = request.idCollectionAccount;
+            }
             expenditure.description = request.description || expenditure.description;
             expenditure.value = request.value || expenditure.value;
             expenditure.documentUrl = request.documentUrl || expenditure.documentUrl;
@@ -207,6 +216,11 @@ export class IncominService {
             }
 
             const response = await expenditure.save();
+            if (request.idCollectionAccount !== undefined || expenditure.idCollectionAccount) {
+                await syncCollectionAccountStatuses().catch((jobErr) =>
+                    console.error("Error syncing collection account status after income update:", jobErr)
+                );
+            }
             return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
         } catch (error) {
             console.error("An error occurred while trying to update expenditure", error);
@@ -261,7 +275,13 @@ export class IncominService {
             // const expenditureItems = await this.expenditureRepository.findAllExpenditureItem(-1, 0, { idExpenditure });
             // await Promise.all(expenditureItems.rows.map(async (item) => await item.destroy()));
 
+            const hadCollectionAccount = Boolean(expenditure.idCollectionAccount);
             await expenditure.destroy();
+            if (hadCollectionAccount) {
+                await syncCollectionAccountStatuses().catch((jobErr) =>
+                    console.error("Error syncing collection account status after income delete:", jobErr)
+                );
+            }
             return BuildResponse.buildSuccessResponse(StatusCode.Ok, { message: "Expenditure deleted successfully" });
         } catch (error) {
             console.error("An error occurred while trying to delete expenditure", error);

@@ -19,6 +19,7 @@ import { employeeRoutes } from "./features/employee/employee.route";
 import { expenditureRoute } from "./features/expenditure";
 import { revenueCenterRoutes } from "./features/revenue-center/revenue-center.route";
 import { invoiceRoutes } from "./features/invoice";
+import { collectionAccountRoutes } from "./features/collection-account";
 // import { incominRoute } from "./features/incomin/incomin.route";
 import { incominRoute } from "./features/incomin";
 import { incomeDiscountInvoiceRoute } from "./features/incomeDiscountsInvoice";
@@ -30,6 +31,7 @@ import { inventoryRoute } from "./features/inventory";
 import { reportsRoutes } from "./features/reports";
 
 import "./jobs/invoice.job";
+import "./jobs/collection-account.job";
 
 class Server {
   private app: Application;
@@ -84,6 +86,7 @@ class Server {
     expenditureRoute(this.app);
     revenueCenterRoutes(this.app);
     invoiceRoutes(this.app);
+    collectionAccountRoutes(this.app);
     incominRoute(this.app);
     incomeDiscountInvoiceRoute(this.app);
     purchaseRoute(this.app);

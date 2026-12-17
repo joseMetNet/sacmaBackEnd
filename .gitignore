@@ -140,3 +140,13 @@ config-builds
 
 #temporary files
 tmp
+
+# docs
+/docs
+docs
+
+# migrations
+migrations
+
+# test
+tests

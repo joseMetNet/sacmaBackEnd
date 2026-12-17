@@ -6,7 +6,8 @@ export async function uploadFile(
   filePath: string,
   identifier: string,
   contentType: string,
-  containerClientName: string
+  containerClientName: string,
+  downloadFileName?: string
 ): Promise<CustomError | BlobUploadCommonResponse> {
   try {
     const blobServiceClient = BlobServiceClient.fromConnectionString(
@@ -24,7 +25,21 @@ export async function uploadFile(
       `${identifier}.pdf` :
       `${identifier}.png`;
     const blockBlobClient = containerClient.getBlockBlobClient(blobName);
-    const blobOptions: BlockBlobParallelUploadOptions = { blobHTTPHeaders: { blobContentType: contentType } };
+    const blobHTTPHeaders: { blobContentType: string; blobContentDisposition?: string } = {
+      blobContentType: contentType,
+    };
+    if (downloadFileName) {
+      const safeName = downloadFileName
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-zA-Z0-9 ._-]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (safeName) {
+        blobHTTPHeaders.blobContentDisposition = `inline; filename="${safeName}"`;
+      }
+    }
+    const blobOptions: BlockBlobParallelUploadOptions = { blobHTTPHeaders };
     const uploadBlobResponse = await blockBlobClient.uploadFile(filePath, blobOptions);
     return uploadBlobResponse;
   } catch (err: any) {

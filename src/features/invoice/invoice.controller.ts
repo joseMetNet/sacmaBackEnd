@@ -141,6 +141,28 @@ export class InvoiceController {
     }
   };
 
+  getBillingKpis = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const request = schemas.billingKpis.safeParse(req.query);
+      if (!request.success) {
+        res.status(StatusCode.BadRequest).json({
+          status: StatusValue.Failed,
+          data: { error: formatZodError(request.error) },
+        });
+        return;
+      }
+
+      const response = await this.invoiceService.getBillingKpis(request.data);
+      res
+        .status(response.code)
+        .json({ status: response.status, data: response.data });
+    } catch (err: unknown) {
+      res
+        .status(StatusCode.InternalErrorServer)
+        .json({ message: err instanceof Error ? err.message : "Unknown error" });
+    }
+  };
+
   async listInvoicesContracts(req: Request, res: Response): Promise<void> {
     const request = schemas.listInvoicesContracts.safeParse(req.params);
     if (!request.success) {

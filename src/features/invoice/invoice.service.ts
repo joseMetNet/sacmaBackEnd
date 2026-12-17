@@ -1,5 +1,5 @@
 import { InvoiceRepository } from "./invoice.repository";
-import { CreateInvoiceDTO, FindAllDTO, UpdateInvoiceDTO } from "./invoice.schema";
+import { BillingKpisDTO, CreateInvoiceDTO, FindAllDTO, UpdateInvoiceDTO } from "./invoice.schema";
 import { ResponseEntity } from "../employee/interface";
 import { StatusCode } from "../../utils/general.interfase";
 import { BuildResponse } from "../../utils/build-response";
@@ -452,6 +452,37 @@ export class InvoiceService {
         StatusCode.InternalErrorServer,
         { message: err instanceof Error ? err.message : "Unknown error" }
       );
+    }
+  };
+
+  getBillingKpis = async (request: BillingKpisDTO = {}): Promise<ResponseEntity> => {
+    try {
+      const bogotaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
+      const currentYear = bogotaNow.getUTCFullYear();
+      const currentMonth = bogotaNow.getUTCMonth() + 1;
+      const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+      const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+
+      const kpis = await this.invoiceRepository.getBillingKpis({
+        currentYear,
+        currentMonth,
+        previousYear,
+        previousMonth,
+        idCostCenterProject: request.idCostCenterProject,
+      });
+
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, {
+        ...kpis,
+        currentYear,
+        currentMonth,
+        previousYear,
+        previousMonth,
+      });
+    } catch (err: unknown) {
+      console.error("Error calculating invoice billing KPIs:", err);
+      return BuildResponse.buildErrorResponse(StatusCode.InternalErrorServer, {
+        message: err instanceof Error ? err.message : "Unknown error",
+      });
     }
   };
 

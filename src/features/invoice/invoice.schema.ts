@@ -8,6 +8,10 @@ export const findAll = z.object({
   invoice: z.string().optional(),
 });
 
+export const billingKpis = z.object({
+  idCostCenterProject: z.coerce.number().int().positive().optional(),
+});
+
 export const idInvoice = z.object({
   idInvoice: z.coerce.number(),
 });
@@ -38,6 +42,7 @@ export const updateInvoice = z.object({
 
 // Export the inferred types as DTOs
 export type FindAllDTO = z.infer<typeof findAll>;
+export type BillingKpisDTO = z.infer<typeof billingKpis>;
 export type IdInvoiceDTO = z.infer<typeof idInvoice>;
 export type CreateInvoiceDTO = z.infer<typeof createInvoice>;
 export type UpdateInvoiceDTO = z.infer<typeof updateInvoice>; 
