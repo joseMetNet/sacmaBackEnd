@@ -7,6 +7,8 @@ export interface FindAllDTO {
   idInvoice?: number;
   month?: number;
   year?: number;
+  sortBy?: "idIncome" | "date";
+  sortDirection?: "ASC" | "DESC" | "asc" | "desc";
 }
 
 export interface FindAllExpenditureItemDTO {
