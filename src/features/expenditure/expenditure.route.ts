@@ -1,4 +1,5 @@
 import { Application, Router } from "express";
+import { verifyToken } from "../../middlewares";
 import { ExpenditureRepository } from "./expenditure.repository";
 import { ExpenditureService } from "./expenditure.service";
 import { ExpenditureController } from "./expenditure.controller";
@@ -11,6 +12,8 @@ export function expenditureRoute(app: Application) {
 
   router.get("/v1/expenditure", expenditureController.findAll);
   router.get("/v1/expenditure/item", expenditureController.findAllExpenditureItem);
+  router.get("/v1/expenditure/category", [verifyToken], expenditureController.findAllExpenditureCategories);
+  router.get("/v1/expenditure/type/collection-account", [verifyToken], expenditureController.findCollectionAccountExpenditureTypes);
   router.get("/v1/expenditure/type", expenditureController.findAllExpenditureType);
   router.get("/v1/expenditure/:idExpenditure", expenditureController.findById);
 
@@ -150,11 +153,79 @@ export function expenditureRoute(app: Application) {
 
 /**
  * @openapi
+ * /v1/expenditure/category:
+ *   get:
+ *     tags: [Expenditure]
+ *     summary: Find all active expenditure categories
+ *     description: Retrieve the catalog of movement categories (Egresos, Ingresos, Cuenta de cobro)
+ *     responses:
+ *       200:
+ *         description: A list of expenditure categories
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/ExpenditureCategory'
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/failedResponse'
+*/
+
+/**
+ * @openapi
+ * /v1/expenditure/type/collection-account:
+ *   get:
+ *     tags: [Expenditure]
+ *     summary: Find expenditure types for collection accounts (idExpenditureCategory = 3)
+ *     description: Retrieve expenditure types from TB_ExpenditureType filtered by idExpenditureCategory = 3 (Cuenta de cobro)
+ *     responses:
+ *       200:
+ *         description: A list of collection account expenditure types
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/ExpenditureType'
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/failedResponse'
+*/
+
+/**
+ * @openapi
  * /v1/expenditure/type:
  *   get:
  *     tags: [Expenditure]
  *     summary: Find all expenditures types
- *     description: Retrieve a list of expenditures types
+ *     description: Retrieve a list of expenditures types with optional category filter
+ *     parameters:
+ *       - in: query
+ *         name: idExpenditureCategory
+ *         schema:
+ *           type: integer
+ *         description: Filter by category id (1=Egresos, 2=Ingresos, 3=Cuenta de cobro)
+ *       - in: query
+ *         name: categoryCode
+ *         schema:
+ *           type: string
+ *         description: Filter by single category code (EGRESO, INGRESO, CUENTA_COBRO)
+ *       - in: query
+ *         name: categoryCodes
+ *         schema:
+ *           type: string
+ *         description: Filter by comma-separated category codes (e.g. INGRESO,CUENTA_COBRO)
  *     responses:
  *       200:
  *         description: A list of expenditures types
@@ -550,6 +621,21 @@ export function expenditureRoute(app: Application) {
  *         value:
  *           type: string
  *           example: "100.00"
+ *     ExpenditureCategory:
+ *       type: object
+ *       properties:
+ *         idExpenditureCategory:
+ *           type: integer
+ *           example: 1
+ *         code:
+ *           type: string
+ *           example: "EGRESO"
+ *         name:
+ *           type: string
+ *           example: "Egresos"
+ *         isActive:
+ *           type: boolean
+ *           example: true
  *     ExpenditureType:
  *       type: object
  *       properties:
@@ -558,7 +644,13 @@ export function expenditureRoute(app: Application) {
  *           example: 1
  *         expenditureType:
  *           type: string
- *           example: "Type"
+ *           example: "Caja menor"
+ *         idExpenditureCategory:
+ *           type: integer
+ *           nullable: true
+ *           example: 1
+ *         ExpenditureCategory:
+ *           $ref: '#/components/schemas/ExpenditureCategory'
  *     CreateExpenditure:
  *       type: object
  *       properties:
@@ -616,10 +708,16 @@ export function expenditureRoute(app: Application) {
  *           example: "100.00"
  *     CreateExpenditureType:
  *       type: object
+ *       required:
+ *         - expenditureType
  *       properties:
  *         expenditureType:
  *           type: string
- *           example: "Type"
+ *           example: "Viáticos"
+ *         idExpenditureCategory:
+ *           type: integer
+ *           nullable: true
+ *           example: 1
  *     UpdateExpenditure:
  *       type: object
  *       properties:
@@ -675,11 +773,18 @@ export function expenditureRoute(app: Application) {
  *           example: "100.00"
  *     UpdateExpenditureType:
  *       type: object
+ *       required:
+ *         - idExpenditureType
+ *         - expenditureType
  *       properties:
  *         idExpenditureType:
  *           type: integer
  *           example: 1
  *         expenditureType:
  *           type: string
- *           example: "Type"
+ *           example: "Caja menor"
+ *         idExpenditureCategory:
+ *           type: integer
+ *           nullable: true
+ *           example: 1
  */

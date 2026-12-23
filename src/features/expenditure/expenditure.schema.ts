@@ -20,6 +20,12 @@ export const findAllExpenditureItemSchema = z.object({
   consecutive: z.string().optional(),
 });
 
+export const findAllExpenditureTypeSchema = z.object({
+  idExpenditureCategory: z.coerce.number().int().positive().optional(),
+  categoryCode: z.string().trim().min(1).optional(),
+  categoryCodes: z.string().trim().min(1).optional(),
+});
+
 export const idSchema = z.object({
   idExpenditure: z.coerce.number(),
 });
@@ -63,7 +69,8 @@ export const createExpenditureItemSchema = z.object({
 });
 
 export const createExpenditureTypeSchema = z.object({
-  expenditureType: z.string(),
+  expenditureType: z.string().trim().min(1),
+  idExpenditureCategory: z.coerce.number().int().positive().nullable().optional(),
 });
 
 export const updateSchema = z.object({
@@ -92,5 +99,6 @@ export const updateExpenditureItemSchema = z.object({
 
 export const updateExpenditureTypeSchema = z.object({
   idExpenditureType: z.coerce.number(),
-  expenditureType: z.string(),
+  expenditureType: z.string().trim().min(1),
+  idExpenditureCategory: z.coerce.number().int().positive().nullable().optional(),
 });

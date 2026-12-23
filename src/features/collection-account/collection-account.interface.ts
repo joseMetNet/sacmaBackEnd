@@ -8,6 +8,7 @@ export interface CollectionAccountPdfInput {
   city?: string | null;
   advance: number;
   percentage?: number | string | null;
+  conceptType?: string | null;
   itemNames?: string | null;
 }
 

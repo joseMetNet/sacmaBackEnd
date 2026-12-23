@@ -102,6 +102,22 @@ class CostCenterController {
       .json({ status: response.status, data: response.data });
   }
 
+  async findAllActiveCostCenterProject(req: Request, res: Response): Promise<void> {
+    const request = schemas.findAllCostCenterProject.safeParse(req.query);
+    if (!request.success) {
+      res.status(StatusCode.BadRequest)
+        .json({
+          status: StatusValue.Failed,
+          data: { error: formatZodError(request.error) },
+        });
+      return;
+    }
+    const response = await costCenterService.findAllActiveCostCenterProject(request.data);
+    res
+      .status(response.code)
+      .json({ status: response.status, data: response.data });
+  }
+
   async findAllProjectDocument(req: Request, res: Response): Promise<void> {
     const request = schemas.findAllProjectDocument.safeParse(req.query);
     if (!request.success) {

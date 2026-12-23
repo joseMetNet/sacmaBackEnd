@@ -436,6 +436,51 @@ class CostCenterService {
     }
   };
 
+  findAllActiveCostCenterProject = async (request: types.FindAllCostCenterProjectDTO): Promise<ResponseEntity> => {
+    const page = request.page || 1;
+    const pageSize = request.pageSize || 10;
+    const limit = pageSize;
+    const offset = (page - 1) * pageSize;
+
+    try {
+      if (request.pageSize === -1) {
+        const data = await this.costCenterRepository.findAllActiveCostCenterProject({
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        });
+        return BuildResponse.buildSuccessResponse(StatusCode.Ok, { data: data.rows });
+      }
+
+      const data = await this.costCenterRepository.findAllActiveCostCenterProject(
+        {
+          idCostCenter: request.idCostCenter,
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        },
+        limit,
+        offset
+      );
+      const response = {
+        data: data.rows,
+        totalItems: data.count,
+        currentPage: page,
+        totalPages: Math.ceil(data.count / pageSize),
+      };
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
+    }
+    catch (err: any) {
+      console.error(err);
+      return BuildResponse.buildErrorResponse(
+        StatusCode.InternalErrorServer,
+        { message: err.message }
+      );
+    }
+  };
+
   findAllProjectDocument = async (request: types.FindAllProjectDocumentDTO): Promise<ResponseEntity> => {
     try {
       const { page, pageSize, limit, offset } = this.getPagination(request);

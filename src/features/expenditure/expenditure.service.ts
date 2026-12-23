@@ -60,13 +60,42 @@ export class ExpenditureService {
     }
   };
 
-  findAllExpenditureType = async (): Promise<ResponseEntity> => {
+  findAllExpenditureCategories = async (): Promise<ResponseEntity> => {
     try {
-      const expenditureTypes = await this.expenditureRepository.findAllExpenditureType();
+      const categories = await this.expenditureRepository.findAllExpenditureCategories();
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, categories);
+    } catch (error) {
+      console.error("An error occurred while trying to find all expenditure categories", error);
+      return BuildResponse.buildErrorResponse(StatusCode.InternalErrorServer, {
+        message: "An error occurred while trying to find all expenditure categories",
+      });
+    }
+  };
+
+  findAllExpenditureType = async (request?: dtos.FindAllExpenditureTypeDTO): Promise<ResponseEntity> => {
+    try {
+      const expenditureTypes = await this.expenditureRepository.findAllExpenditureType(request);
       return BuildResponse.buildSuccessResponse(StatusCode.Ok, expenditureTypes);
     } catch (error) {
       console.error("An error occurred while trying to find all expenditure types", error);
       return BuildResponse.buildErrorResponse(StatusCode.InternalErrorServer, { message: "An error occurred while trying to find all expenditure types" });
+    }
+  };
+
+  findCollectionAccountExpenditureTypes = async (): Promise<ResponseEntity> => {
+    try {
+      const expenditureTypes = await this.expenditureRepository.findAllExpenditureType({
+        idExpenditureCategory: 3,
+      });
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, expenditureTypes);
+    } catch (error) {
+      console.error(
+        "An error occurred while trying to find collection account expenditure types",
+        error
+      );
+      return BuildResponse.buildErrorResponse(StatusCode.InternalErrorServer, {
+        message: "An error occurred while trying to find collection account expenditure types",
+      });
     }
   };
 
@@ -136,6 +165,16 @@ export class ExpenditureService {
 
   createExpenditureType = async (request: dtos.CreateExpenditureTypeDTO): Promise<ResponseEntity> => {
     try {
+      if (request.idExpenditureCategory !== undefined && request.idExpenditureCategory !== null) {
+        const category = await this.expenditureRepository.findExpenditureCategoryById(
+          request.idExpenditureCategory
+        );
+        if (!category) {
+          return BuildResponse.buildErrorResponse(StatusCode.BadRequest, {
+            message: "Expenditure category not found",
+          });
+        }
+      }
       const expenditureType = await this.expenditureRepository.createExpenditureType(request);
       return BuildResponse.buildSuccessResponse(StatusCode.ResourceCreated, expenditureType);
     }
@@ -214,8 +253,25 @@ export class ExpenditureService {
         return BuildResponse.buildErrorResponse(StatusCode.NotFound, { message: "Expenditure type not found" });
       }
 
+      if (request.idExpenditureCategory !== undefined) {
+        if (request.idExpenditureCategory !== null) {
+          const category = await this.expenditureRepository.findExpenditureCategoryById(
+            request.idExpenditureCategory
+          );
+          if (!category) {
+            return BuildResponse.buildErrorResponse(StatusCode.BadRequest, {
+              message: "Expenditure category not found",
+            });
+          }
+        }
+        expenditureType.idExpenditureCategory = request.idExpenditureCategory;
+      }
+
       expenditureType.expenditureType = request.expenditureType || expenditureType.expenditureType;
-      const response = await expenditureType.save();
+      await expenditureType.save();
+      const response =
+        (await this.expenditureRepository.findExpenditureTypeById(expenditureType.idExpenditureType)) ??
+        expenditureType;
       return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
     } catch (error) {
       console.error("An error occurred while trying to update expenditure type", error);

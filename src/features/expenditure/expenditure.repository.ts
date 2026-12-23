@@ -1,6 +1,7 @@
-import { literal, Order, QueryTypes } from "sequelize";
+import { literal, Op, Order, QueryTypes } from "sequelize";
 import { dbConnection } from "../../config";
 import { CostCenterProject } from "../cost-center";
+import { ExpenditureCategory } from "./expenditure-category.model";
 import { ExpenditureItem } from "./expenditure-item.model";
 import * as dtos from "./expenditure.interface";
 import { Expenditure } from "./expenditure.model";
@@ -94,8 +95,48 @@ export class ExpenditureRepository {
     });
   }
 
-  async findAllExpenditureType() {
-    return ExpenditureType.findAll();
+  async findAllExpenditureCategories() {
+    return ExpenditureCategory.findAll({
+      where: { isActive: true },
+      order: [["idExpenditureCategory", "ASC"]],
+    });
+  }
+
+  async findExpenditureCategoryById(idExpenditureCategory: number) {
+    return ExpenditureCategory.findByPk(idExpenditureCategory);
+  }
+
+  async findAllExpenditureType(filter?: dtos.FindAllExpenditureTypeDTO) {
+    const where: { [key: string]: unknown } = {};
+    if (filter?.idExpenditureCategory) {
+      where.idExpenditureCategory = filter.idExpenditureCategory;
+    }
+
+    const rawCodes: string[] = [];
+    if (filter?.categoryCode) {
+      rawCodes.push(filter.categoryCode.trim().toUpperCase());
+    }
+    if (filter?.categoryCodes) {
+      for (const token of filter.categoryCodes.split(",")) {
+        const cleaned = token.trim().toUpperCase();
+        if (cleaned) rawCodes.push(cleaned);
+      }
+    }
+    const uniqueCodes = Array.from(new Set(rawCodes));
+    const hasCodeFilter = uniqueCodes.length > 0;
+
+    return ExpenditureType.findAll({
+      where,
+      include: [
+        {
+          model: ExpenditureCategory,
+          as: "ExpenditureCategory",
+          required: hasCodeFilter,
+          ...(hasCodeFilter ? { where: { code: { [Op.in]: uniqueCodes } } } : {}),
+        },
+      ],
+      order: [["idExpenditureType", "ASC"]],
+    });
   }
 
   async findById(idExpenditure: number) {
@@ -114,7 +155,15 @@ export class ExpenditureRepository {
   }
 
   async findExpenditureTypeById(idExpenditureType: number) {
-    return ExpenditureType.findByPk(idExpenditureType);
+    return ExpenditureType.findByPk(idExpenditureType, {
+      include: [
+        {
+          model: ExpenditureCategory,
+          as: "ExpenditureCategory",
+          required: false,
+        },
+      ],
+    });
   }
 
   async findByIdExpenditureItem(idExpenditure: number) {
@@ -156,7 +205,8 @@ export class ExpenditureRepository {
   }
 
   async createExpenditureType(data: dtos.CreateExpenditureTypeDTO) {
-    return ExpenditureType.create(data as any);
+    const created = await ExpenditureType.create(data as any);
+    return (await this.findExpenditureTypeById(created.idExpenditureType)) ?? created;
   }
 
 }

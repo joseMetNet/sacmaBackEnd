@@ -10,6 +10,31 @@ import { Op } from "sequelize";
 import { dbConnection } from "../../config/database";
 import * as types from "./invoice.interface";
 
+function parseInvoiceDate(rawDate?: string | null): Date | undefined {
+  const cleaned = String(rawDate ?? "").trim();
+  if (!cleaned) return undefined;
+
+  const ymdMatch = cleaned.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})(?:$|T|\s)/);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    // 12:00 UTC = 07:00 America/Bogota so calendar date never shifts back a day
+    return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  }
+
+  const dmyMatch = cleaned.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    const year = Number(dmyMatch[3]);
+    return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  }
+
+  const parsed = new Date(cleaned);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
 export class InvoiceService {
   private readonly invoiceRepository: InvoiceRepository;
   private readonly costCenterRepository: CostCenterRepository;
@@ -46,8 +71,12 @@ export class InvoiceService {
         documentUrl = `https://sacmaback.blob.core.windows.net/invoice/${identifier}.pdf`;
       }
 
+      const { createdAt: rawCreatedAt, ...restCreateData } = invoiceData;
+      const parsedCreatedAt = parseInvoiceDate(rawCreatedAt);
+
       const invoicePayload = {
-        ...invoiceData,
+        ...restCreateData,
+        ...(parsedCreatedAt ? { createdAt: parsedCreatedAt } : {}),
         documentUrl,
         idInvoiceStatus: 2  // Default value for new invoices
       };
@@ -146,7 +175,9 @@ export class InvoiceService {
       const data = await this.invoiceRepository.findAll(
         filter,
         limit,
-        offset
+        offset,
+        request.sortBy,
+        request.sortDirection
       );
 
       if (data.rows.length === 0) {
@@ -243,7 +274,9 @@ export class InvoiceService {
       const data = await this.invoiceRepository.findAll(
         filter,
         limit,
-        offset
+        offset,
+        request.sortBy,
+        request.sortDirection
       );
 
       if (data.rows.length === 0) {
@@ -375,10 +408,12 @@ export class InvoiceService {
       }
 
       // ⚠️ aquí quitamos documentUrl de invoiceData para evitar sobrescribir con el del body
-      const { documentUrl: _ignored, ...restInvoiceData } = invoiceData;
+      const { documentUrl: _ignored, createdAt: rawCreatedAt, ...restInvoiceData } = invoiceData;
+      const parsedCreatedAt = parseInvoiceDate(rawCreatedAt);
 
       const updatePayload = {
         ...restInvoiceData,
+        ...(parsedCreatedAt ? { createdAt: parsedCreatedAt } : {}),
         documentUrl
       };
 

@@ -5,7 +5,8 @@ import { CostCenterProject } from "./cost-center-project.model";
 import { CostCenter } from "./cost-center.model";
 import { ProjectDocument } from "./project-document.model";
 import { ProjectItem } from "./project-item.model";
-import { literal, Op } from "sequelize";
+import { dbConnection } from "../../config";
+import { literal, Op, QueryTypes } from "sequelize";
 
 export class CostCenterRepository {
 
@@ -166,6 +167,89 @@ export class CostCenterRepository {
       order: [["idCostCenterProject", "DESC"]]
     });
     return costCenterProject;
+  }
+
+  async findAllActiveCostCenterProject(
+    filters?: { idCostCenter?: number; name?: string; location?: string; address?: string; phone?: string },
+    limit?: number,
+    offset?: number
+  ): Promise<{ rows: Record<string, unknown>[]; count: number }> {
+    const whereClauses: string[] = ["r.idRevenueCenterStatus = 1"];
+    const replacements: Record<string, unknown> = {};
+
+    if (filters?.idCostCenter !== undefined) {
+      whereClauses.push("cp.idCostCenter = :idCostCenter");
+      replacements.idCostCenter = filters.idCostCenter;
+    }
+    if (filters?.name) {
+      whereClauses.push("cp.name LIKE :name");
+      replacements.name = `%${filters.name}%`;
+    }
+    if (filters?.location) {
+      whereClauses.push("cp.location LIKE :location");
+      replacements.location = `%${filters.location}%`;
+    }
+    if (filters?.address) {
+      whereClauses.push("cp.address LIKE :address");
+      replacements.address = `%${filters.address}%`;
+    }
+    if (filters?.phone) {
+      whereClauses.push("cp.phone LIKE :phone");
+      replacements.phone = `%${filters.phone}%`;
+    }
+
+    const whereSql = whereClauses.join(" AND ");
+    const baseFrom = `
+      FROM [mvp1].[TB_CostCenterProject] AS cp
+      INNER JOIN [mvp1].[TB_RevenueCenter] AS r
+        ON r.idCostCenterProject = cp.idCostCenterProject
+      WHERE ${whereSql}
+    `;
+
+    const paginationSql =
+      limit !== undefined && limit > 0 && offset !== undefined
+        ? "OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY"
+        : "";
+
+    if (paginationSql) {
+      replacements.offset = offset;
+      replacements.limit = limit;
+    }
+
+    const rows = await dbConnection.query<Record<string, unknown>>(
+      `
+        SELECT DISTINCT
+          cp.idCostCenterProject,
+          cp.idCostCenter,
+          cp.name,
+          cp.address,
+          cp.location,
+          r.idRevenueCenterStatus
+        ${baseFrom}
+        ORDER BY cp.idCostCenterProject DESC
+        ${paginationSql}
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    const countResult = await dbConnection.query<{ total: number }>(
+      `
+        SELECT COUNT(DISTINCT cp.idCostCenterProject) AS total
+        ${baseFrom}
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    return {
+      rows,
+      count: Number(countResult[0]?.total ?? rows.length),
+    };
   }
 
   async findAllProjectDocument(

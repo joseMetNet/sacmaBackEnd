@@ -268,6 +268,10 @@ export function invoiceRoutes(app: Application): void {
  *                 type: integer
  *               contract:
  *                 type: string
+ *               createdAt:
+ *                 type: string
+ *                 format: date
+ *                 description: Invoice issue date (YYYY-MM-DD)
  *               document:
  *                 type: string
  *                 format: binary
@@ -322,6 +326,10 @@ export function invoiceRoutes(app: Application): void {
  *                 type: integer
  *               contract:
  *                 type: string
+ *               createdAt:
+ *                 type: string
+ *                 format: date
+ *                 description: Invoice issue date (YYYY-MM-DD)
  *               document:
  *                 type: string
  *                 format: binary

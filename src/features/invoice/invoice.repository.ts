@@ -43,14 +43,28 @@ export class InvoiceRepository {
   async findAll(
     filter: { [key: string]: any },
     limit: number,
-    offset: number
+    offset: number,
+    sortBy?: "invoice" | "createdAt" | "status",
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc"
   ): Promise<{ rows: Invoice[], count: number }> {
+    const direction: "ASC" | "DESC" =
+      sortDirection?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    let order: any = [["idInvoice", "DESC"]];
+    if (sortBy === "invoice") {
+      order = [["invoice", direction], ["idInvoice", direction]];
+    } else if (sortBy === "createdAt") {
+      order = [["createdAt", direction], ["idInvoice", direction]];
+    } else if (sortBy === "status") {
+      order = [["idInvoiceStatus", direction], ["idInvoice", direction]];
+    }
+
     const queryOptions: any = {
       include: [{ all: true }],
       nest: true,
       where: filter,
       distinct: true,
-      order: [["idInvoice", "DESC"]]
+      order
     };
 
     if (limit > 0) {

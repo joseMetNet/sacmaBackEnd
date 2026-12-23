@@ -1,8 +1,9 @@
-import { Op, Transaction } from "sequelize";
+import { literal, Op, Order, Transaction } from "sequelize";
 import { CollectionAccount } from "./collection-account.model";
 import { CostCenterProject } from "../cost-center/cost-center-project.model";
 import { CostCenter } from "../cost-center/cost-center.model";
 import { ProjectItem } from "../cost-center/project-item.model";
+import { ExpenditureType } from "../expenditure/expendityre-type.model";
 import { InvoiceStatus } from "../invoice/invoice-status.model";
 
 export class CollectionAccountRepository {
@@ -11,8 +12,13 @@ export class CollectionAccountRepository {
       include: [
         { model: InvoiceStatus, required: false },
         { model: CostCenterProject, required: false },
+        { model: ExpenditureType, as: "ExpenditureType", required: false },
       ],
     });
+  }
+
+  async findExpenditureTypeById(idExpenditureType: number): Promise<ExpenditureType | null> {
+    return await ExpenditureType.findByPk(idExpenditureType);
   }
 
   async findByConsecutive(consecutive: string): Promise<CollectionAccount | null> {
@@ -39,17 +45,46 @@ export class CollectionAccountRepository {
   async findAll(
     filter: Record<string, unknown>,
     limit: number,
-    offset: number
+    offset: number,
+    sortBy?: "invoice" | "createdAt" | "status",
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc"
   ): Promise<{ rows: CollectionAccount[]; count: number }> {
+    const direction: "ASC" | "DESC" =
+      sortDirection?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    let order: Order = [["idCollectionAccount", "DESC"]];
+    if (sortBy === "invoice") {
+      order = [
+        ["consecutive", direction],
+        ["idCollectionAccount", direction],
+      ];
+    } else if (sortBy === "createdAt") {
+      order = [
+        [
+          literal(
+            "COALESCE(CAST([CollectionAccount].[issueDate] AS DATETIME2), [CollectionAccount].[createdAt])"
+          ),
+          direction,
+        ],
+        ["idCollectionAccount", direction],
+      ];
+    } else if (sortBy === "status") {
+      order = [
+        ["idInvoiceStatus", direction],
+        ["idCollectionAccount", direction],
+      ];
+    }
+
     const queryOptions: Record<string, unknown> = {
       include: [
         { model: InvoiceStatus, required: false },
         { model: CostCenterProject, required: false },
+        { model: ExpenditureType, as: "ExpenditureType", required: false },
       ],
       nest: true,
       where: filter,
       distinct: true,
-      order: [["idCollectionAccount", "DESC"]],
+      order,
     };
 
     if (limit > 0) {

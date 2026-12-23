@@ -35,6 +35,8 @@ export const findAllCollectionAccount = z.object({
   idInvoiceStatus: z.coerce.number().optional(),
   idUser: z.coerce.number().int().positive().optional(),
   consecutive: z.string().optional(),
+  sortBy: z.enum(["invoice", "createdAt", "status"]).optional(),
+  sortDirection: z.enum(["ASC", "DESC", "asc", "desc"]).optional(),
 });
 
 export const idCollectionAccount = z.object({
@@ -46,9 +48,17 @@ export const listCollectionAccountsByProject = z.object({
 });
 
 export const createCollectionAccount = z.object({
+  idExpenditureType: z.coerce.number().int().positive().optional(),
   consecutive: z.string().trim().max(64).optional(),
+  issueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de fecha inválido (YYYY-MM-DD)")
+    .optional(),
   idCostCenterProject: z.coerce.number().int().positive(),
   contract: z.string().trim().max(64).optional(),
+  client: z.string().trim().max(128).optional(),
+  nit: z.string().trim().max(32).optional(),
   advance: decimalAdvanceSchema,
   percentage: decimalPercentageSchema.optional(),
   itemNames: z.string().trim().optional(),
@@ -58,9 +68,17 @@ export const createCollectionAccount = z.object({
 
 export const updateCollectionAccount = z.object({
   idCollectionAccount: z.coerce.number().int().positive(),
+  idExpenditureType: z.coerce.number().int().positive().optional(),
   consecutive: z.string().trim().max(64).optional(),
+  issueDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Formato de fecha inválido (YYYY-MM-DD)")
+    .optional(),
   idCostCenterProject: z.coerce.number().int().positive().optional(),
   contract: z.string().trim().max(64).optional(),
+  client: z.string().trim().max(128).optional(),
+  nit: z.string().trim().max(32).optional(),
   advance: decimalAdvanceSchema.optional(),
   percentage: decimalPercentageSchema.optional(),
   itemNames: z.string().trim().optional(),
