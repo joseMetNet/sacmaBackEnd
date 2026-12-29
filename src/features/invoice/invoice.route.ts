@@ -64,6 +64,16 @@ export function invoiceRoutes(app: Application): void {
  *         schema:
  *           type: string
  *         description: Invoice number or identifier
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *         description: Filter invoices by issue year (YEAR(createdAt))
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: integer
+ *         description: Filter invoices by issue month (1-12, MONTH(createdAt))
  *     responses:
  *       200:
  *         description: A list of invoices
@@ -153,6 +163,16 @@ export function invoiceRoutes(app: Application): void {
  *         schema:
  *           type: integer
  *         description: Optional project filter
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *         description: Optional year filter for the selectable period KPI card
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: integer
+ *         description: Optional month filter (1-12) for the selectable period KPI card
  *     responses:
  *       200:
  *         description: Aggregated billing KPIs from TB_Invoice

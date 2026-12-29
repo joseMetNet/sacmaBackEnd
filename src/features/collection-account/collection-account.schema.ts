@@ -35,6 +35,8 @@ export const findAllCollectionAccount = z.object({
   idInvoiceStatus: z.coerce.number().optional(),
   idUser: z.coerce.number().int().positive().optional(),
   consecutive: z.string().optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
   sortBy: z.enum(["invoice", "createdAt", "status"]).optional(),
   sortDirection: z.enum(["ASC", "DESC", "asc", "desc"]).optional(),
 });

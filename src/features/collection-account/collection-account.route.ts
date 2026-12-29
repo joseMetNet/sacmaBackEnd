@@ -89,6 +89,14 @@ export function collectionAccountRoutes(app: Application): void {
  *         name: consecutive
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: integer
  *     responses:
  *       200:
  *         description: List of collection accounts

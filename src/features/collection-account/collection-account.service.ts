@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
-import { Op } from "sequelize";
+import { fn, literal, Op, where } from "sequelize";
 import { dbConnection } from "../../config/database";
 import { CustomError, deleteFile, uploadFile } from "../../utils";
 import { BuildResponse } from "../../utils/build-response";
@@ -574,8 +574,10 @@ export class CollectionAccountService {
     }
   };
 
-  private buildFindAllFilter(request: FindAllCollectionAccountDTO): Record<string, unknown> {
-    const filter: Record<string, unknown> = {};
+  private buildFindAllFilter(
+    request: FindAllCollectionAccountDTO
+  ): Record<string | symbol, unknown> {
+    const filter: Record<string | symbol, unknown> = {};
 
     if (request.idCostCenterProject) {
       filter.idCostCenterProject = request.idCostCenterProject;
@@ -593,6 +595,20 @@ export class CollectionAccountService {
       filter.consecutive = {
         [Op.like]: `%${request.consecutive}%`,
       };
+    }
+
+    const dateConditions: unknown[] = [];
+    const effectiveDateExpr = literal(
+      "COALESCE(CAST([CollectionAccount].[issueDate] AS DATETIME2), [CollectionAccount].[createdAt])"
+    );
+    if (request.year !== undefined) {
+      dateConditions.push(where(fn("YEAR", effectiveDateExpr), request.year));
+    }
+    if (request.month !== undefined) {
+      dateConditions.push(where(fn("MONTH", effectiveDateExpr), request.month));
+    }
+    if (dateConditions.length > 0) {
+      filter[Op.and] = dateConditions;
     }
 
     return filter;

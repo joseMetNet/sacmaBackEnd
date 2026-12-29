@@ -6,7 +6,7 @@ import { BuildResponse } from "../../utils/build-response";
 import { CustomError, deleteFile, uploadFile } from "../../utils";
 import crypto from "crypto";
 import { CostCenterRepository } from "../cost-center/cost-center.repository";
-import { Op } from "sequelize";
+import { col, fn, Op, where } from "sequelize";
 import { dbConnection } from "../../config/database";
 import * as types from "./invoice.interface";
 
@@ -495,14 +495,22 @@ export class InvoiceService {
       const bogotaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
       const currentYear = bogotaNow.getUTCFullYear();
       const currentMonth = bogotaNow.getUTCMonth() + 1;
-      const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
-      const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+      const defaultPreviousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+      const defaultPreviousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+
+      const hasCustomPeriod = request.year !== undefined || request.month !== undefined;
+      const targetYear = hasCustomPeriod
+        ? (request.year ?? currentYear)
+        : defaultPreviousYear;
+      const targetMonth = hasCustomPeriod
+        ? (request.month ?? null)
+        : defaultPreviousMonth;
 
       const kpis = await this.invoiceRepository.getBillingKpis({
         currentYear,
         currentMonth,
-        previousYear,
-        previousMonth,
+        previousYear: targetYear,
+        previousMonth: targetMonth,
         idCostCenterProject: request.idCostCenterProject,
       });
 
@@ -510,8 +518,8 @@ export class InvoiceService {
         ...kpis,
         currentYear,
         currentMonth,
-        previousYear,
-        previousMonth,
+        previousYear: targetYear,
+        previousMonth: targetMonth,
       });
     } catch (err: unknown) {
       console.error("Error calculating invoice billing KPIs:", err);
@@ -521,8 +529,8 @@ export class InvoiceService {
     }
   };
 
-  private buildFindAllFilter(request: FindAllDTO): Record<string, unknown> {
-    const filter: Record<string, unknown> = {};
+  private buildFindAllFilter(request: FindAllDTO): Record<string | symbol, unknown> {
+    const filter: Record<string | symbol, unknown> = {};
 
     if (request.idCostCenterProject) {
       filter.idCostCenterProject = request.idCostCenterProject;
@@ -536,6 +544,17 @@ export class InvoiceService {
       filter.invoice = {
         [Op.like]: `%${request.invoice}%`
       };
+    }
+
+    const dateConditions: unknown[] = [];
+    if (request.year !== undefined) {
+      dateConditions.push(where(fn("YEAR", col("Invoice.createdAt")), request.year));
+    }
+    if (request.month !== undefined) {
+      dateConditions.push(where(fn("MONTH", col("Invoice.createdAt")), request.month));
+    }
+    if (dateConditions.length > 0) {
+      filter[Op.and] = dateConditions;
     }
 
     return filter;

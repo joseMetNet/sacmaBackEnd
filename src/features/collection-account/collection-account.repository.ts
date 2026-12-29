@@ -1,4 +1,4 @@
-import { literal, Op, Order, Transaction } from "sequelize";
+import { literal, Op, Order, Transaction, WhereOptions } from "sequelize";
 import { CollectionAccount } from "./collection-account.model";
 import { CostCenterProject } from "../cost-center/cost-center-project.model";
 import { CostCenter } from "../cost-center/cost-center.model";
@@ -43,7 +43,7 @@ export class CollectionAccountRepository {
   }
 
   async findAll(
-    filter: Record<string, unknown>,
+    filter: WhereOptions,
     limit: number,
     offset: number,
     sortBy?: "invoice" | "createdAt" | "status",

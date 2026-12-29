@@ -158,11 +158,13 @@ export class CostCenterRepository {
     return costCenterContact;
   }
 
-  async findAllCostCenterProject():
-    Promise<{ rows: CostCenterProject[], count: number }> {
+  async findAllCostCenterProject(
+    filter: { [key: string]: any } = {}
+  ): Promise<{ rows: CostCenterProject[], count: number }> {
     const costCenterProject = await CostCenterProject.findAndCountAll({
       include: [{ all: true }],
       nest: true,
+      where: filter,
       distinct: true,
       order: [["idCostCenterProject", "DESC"]]
     });
@@ -203,6 +205,102 @@ export class CostCenterRepository {
       FROM [mvp1].[TB_CostCenterProject] AS cp
       INNER JOIN [mvp1].[TB_RevenueCenter] AS r
         ON r.idCostCenterProject = cp.idCostCenterProject
+      WHERE ${whereSql}
+    `;
+
+    const paginationSql =
+      limit !== undefined && limit > 0 && offset !== undefined
+        ? "OFFSET :offset ROWS FETCH NEXT :limit ROWS ONLY"
+        : "";
+
+    if (paginationSql) {
+      replacements.offset = offset;
+      replacements.limit = limit;
+    }
+
+    const rows = await dbConnection.query<Record<string, unknown>>(
+      `
+        SELECT DISTINCT
+          cp.idCostCenterProject,
+          cp.idCostCenter,
+          cp.name,
+          cp.address,
+          cp.location,
+          r.idRevenueCenterStatus
+        ${baseFrom}
+        ORDER BY cp.idCostCenterProject DESC
+        ${paginationSql}
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    const countResult = await dbConnection.query<{ total: number }>(
+      `
+        SELECT COUNT(DISTINCT cp.idCostCenterProject) AS total
+        ${baseFrom}
+      `,
+      {
+        replacements,
+        type: QueryTypes.SELECT,
+      }
+    );
+
+    return {
+      rows,
+      count: Number(countResult[0]?.total ?? rows.length),
+    };
+  }
+
+  async findAllActiveCostCenterProjectForInvoice(
+    filters?: {
+      includeCostCenterId?: number;
+      idCostCenter?: number;
+      name?: string;
+      location?: string;
+      address?: string;
+      phone?: string;
+    },
+    limit?: number,
+    offset?: number
+  ): Promise<{ rows: Record<string, unknown>[]; count: number }> {
+    const includeCostCenterId = filters?.includeCostCenterId ?? 22;
+    const whereClauses: string[] = [
+      "(r.idRevenueCenterStatus = 1 OR cp.idCostCenter = :includeCostCenterId)",
+    ];
+    const replacements: Record<string, unknown> = {
+      includeCostCenterId,
+    };
+
+    if (filters?.idCostCenter !== undefined) {
+      whereClauses.push("cp.idCostCenter = :idCostCenter");
+      replacements.idCostCenter = filters.idCostCenter;
+    }
+    if (filters?.name) {
+      whereClauses.push("cp.name LIKE :name");
+      replacements.name = `%${filters.name}%`;
+    }
+    if (filters?.location) {
+      whereClauses.push("cp.location LIKE :location");
+      replacements.location = `%${filters.location}%`;
+    }
+    if (filters?.address) {
+      whereClauses.push("cp.address LIKE :address");
+      replacements.address = `%${filters.address}%`;
+    }
+    if (filters?.phone) {
+      whereClauses.push("cp.phone LIKE :phone");
+      replacements.phone = `%${filters.phone}%`;
+    }
+
+    const whereSql = whereClauses.join(" AND ");
+    const baseFrom = `
+      FROM [mvp1].[TB_CostCenterProject] AS cp
+      LEFT JOIN [mvp1].[TB_RevenueCenter] AS r
+        ON r.idCostCenterProject = cp.idCostCenterProject
+       AND r.idRevenueCenterStatus = 1
       WHERE ${whereSql}
     `;
 
