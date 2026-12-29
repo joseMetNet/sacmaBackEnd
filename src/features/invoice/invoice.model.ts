@@ -10,8 +10,8 @@ export class Invoice extends Model {
   declare contract: string;
   declare documentUrl: string;
   declare idInvoiceStatus: number;
-  declare createdAt: string;
-  declare updatedAt: string;
+  declare createdAt: string | Date;
+  declare updatedAt: string | Date;
 }
 
 Invoice.init({

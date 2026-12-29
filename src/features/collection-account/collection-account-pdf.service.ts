@@ -218,10 +218,11 @@ export class CollectionAccountPdfService {
       const amountFormatted = formatCopAmount(input.advance);
       const amountWords = numberToColombianPesosWords(input.advance);
       const pctFormatted = formatPercentageDisplay(input.percentage);
+      const conceptLabel = (input.conceptType || "").trim() || "anticipo";
       const itemNamesClean = (input.itemNames || "").trim();
 
       const bodyParts: string[] = [
-        `La suma de ${amountFormatted} (${amountWords}) por concepto de anticipo`,
+        `La suma de ${amountFormatted} (${amountWords}) por concepto de ${conceptLabel}`,
       ];
 
       if (pctFormatted) {

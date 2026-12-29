@@ -27,6 +27,10 @@ export const findAllCostCenterProject = z.object({
   phone: z.string().optional()
 });
 
+export const findAllActiveProjectsForInvoice = findAllCostCenterProject.extend({
+  includeCostCenterId: z.coerce.number().int().positive().optional(),
+});
+
 export const findAllProjectItem = z.object({
   page: z.coerce.number().optional(),
   pageSize: z.coerce.number().optional(),

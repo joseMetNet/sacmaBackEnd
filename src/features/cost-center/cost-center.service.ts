@@ -415,7 +415,7 @@ class CostCenterService {
 
     try {
       if (request.pageSize === -1) {
-        const data = await this.costCenterRepository.findAllCostCenterProject();
+        const data = await this.costCenterRepository.findAllCostCenterProject(filter);
         return BuildResponse.buildSuccessResponse(StatusCode.Ok, { data: data.rows });
       }
       const data = await this.costCenterRepository.findAllAndSearchCostCenterProject(filter, limit, offset);
@@ -428,6 +428,102 @@ class CostCenterService {
       return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
     }
     catch (err: any) {
+      console.error(err);
+      return BuildResponse.buildErrorResponse(
+        StatusCode.InternalErrorServer,
+        { message: err.message }
+      );
+    }
+  };
+
+  findAllActiveCostCenterProject = async (request: types.FindAllCostCenterProjectDTO): Promise<ResponseEntity> => {
+    const page = request.page || 1;
+    const pageSize = request.pageSize || 10;
+    const limit = pageSize;
+    const offset = (page - 1) * pageSize;
+
+    try {
+      if (request.pageSize === -1) {
+        const data = await this.costCenterRepository.findAllActiveCostCenterProject({
+          idCostCenter: request.idCostCenter,
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        });
+        return BuildResponse.buildSuccessResponse(StatusCode.Ok, { data: data.rows });
+      }
+
+      const data = await this.costCenterRepository.findAllActiveCostCenterProject(
+        {
+          idCostCenter: request.idCostCenter,
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        },
+        limit,
+        offset
+      );
+      const response = {
+        data: data.rows,
+        totalItems: data.count,
+        currentPage: page,
+        totalPages: Math.ceil(data.count / pageSize),
+      };
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
+    }
+    catch (err: any) {
+      console.error(err);
+      return BuildResponse.buildErrorResponse(
+        StatusCode.InternalErrorServer,
+        { message: err.message }
+      );
+    }
+  };
+
+  findAllActiveCostCenterProjectForInvoice = async (
+    request: types.FindAllActiveProjectsForInvoiceDTO
+  ): Promise<ResponseEntity> => {
+    const page = request.page || 1;
+    const pageSize = request.pageSize || 10;
+    const limit = pageSize;
+    const offset = (page - 1) * pageSize;
+    const includeCostCenterId = request.includeCostCenterId ?? 22;
+
+    try {
+      if (request.pageSize === -1) {
+        const data = await this.costCenterRepository.findAllActiveCostCenterProjectForInvoice({
+          includeCostCenterId,
+          idCostCenter: request.idCostCenter,
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        });
+        return BuildResponse.buildSuccessResponse(StatusCode.Ok, { data: data.rows });
+      }
+
+      const data = await this.costCenterRepository.findAllActiveCostCenterProjectForInvoice(
+        {
+          includeCostCenterId,
+          idCostCenter: request.idCostCenter,
+          name: request.name,
+          location: request.location,
+          address: request.address,
+          phone: request.phone,
+        },
+        limit,
+        offset
+      );
+      const response = {
+        data: data.rows,
+        totalItems: data.count,
+        currentPage: page,
+        totalPages: Math.ceil(data.count / pageSize),
+      };
+      return BuildResponse.buildSuccessResponse(StatusCode.Ok, response);
+    } catch (err: any) {
       console.error(err);
       return BuildResponse.buildErrorResponse(
         StatusCode.InternalErrorServer,
@@ -767,10 +863,12 @@ class CostCenterService {
   private buildFindAllCostCenterProjectFilter(request: types.FindAllCostCenterProjectDTO): { [key: string]: any } {
     let filter: { [key: string]: any } = {};
     for (const key of Object.getOwnPropertyNames(request)) {
+      const value = request[key as keyof types.FindAllCostCenterProjectDTO];
+      if (value === undefined) continue;
       if (/^id/.test(key)) {
         filter = {
           ...filter,
-          [key]: request[key as keyof types.FindAllCostCenterProjectDTO],
+          [key]: value,
         };
       } else if (key === "name") {
         filter = {

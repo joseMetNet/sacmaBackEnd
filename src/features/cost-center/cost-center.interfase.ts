@@ -24,6 +24,10 @@ export interface FindAllCostCenterProjectDTO {
   phone?: string;
 }
 
+export interface FindAllActiveProjectsForInvoiceDTO extends FindAllCostCenterProjectDTO {
+  includeCostCenterId?: number;
+}
+
 export interface FindAllProjectDocumentDTO {
   page?: number;
   pageSize?: number;

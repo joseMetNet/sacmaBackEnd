@@ -6,9 +6,34 @@ import { BuildResponse } from "../../utils/build-response";
 import { CustomError, deleteFile, uploadFile } from "../../utils";
 import crypto from "crypto";
 import { CostCenterRepository } from "../cost-center/cost-center.repository";
-import { Op } from "sequelize";
+import { col, fn, Op, where } from "sequelize";
 import { dbConnection } from "../../config/database";
 import * as types from "./invoice.interface";
+
+function parseInvoiceDate(rawDate?: string | null): Date | undefined {
+  const cleaned = String(rawDate ?? "").trim();
+  if (!cleaned) return undefined;
+
+  const ymdMatch = cleaned.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})(?:$|T|\s)/);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    // 12:00 UTC = 07:00 America/Bogota so calendar date never shifts back a day
+    return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  }
+
+  const dmyMatch = cleaned.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    const year = Number(dmyMatch[3]);
+    return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  }
+
+  const parsed = new Date(cleaned);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 export class InvoiceService {
   private readonly invoiceRepository: InvoiceRepository;
@@ -46,8 +71,12 @@ export class InvoiceService {
         documentUrl = `https://sacmaback.blob.core.windows.net/invoice/${identifier}.pdf`;
       }
 
+      const { createdAt: rawCreatedAt, ...restCreateData } = invoiceData;
+      const parsedCreatedAt = parseInvoiceDate(rawCreatedAt);
+
       const invoicePayload = {
-        ...invoiceData,
+        ...restCreateData,
+        ...(parsedCreatedAt ? { createdAt: parsedCreatedAt } : {}),
         documentUrl,
         idInvoiceStatus: 2  // Default value for new invoices
       };
@@ -146,7 +175,9 @@ export class InvoiceService {
       const data = await this.invoiceRepository.findAll(
         filter,
         limit,
-        offset
+        offset,
+        request.sortBy,
+        request.sortDirection
       );
 
       if (data.rows.length === 0) {
@@ -243,7 +274,9 @@ export class InvoiceService {
       const data = await this.invoiceRepository.findAll(
         filter,
         limit,
-        offset
+        offset,
+        request.sortBy,
+        request.sortDirection
       );
 
       if (data.rows.length === 0) {
@@ -375,10 +408,12 @@ export class InvoiceService {
       }
 
       // ⚠️ aquí quitamos documentUrl de invoiceData para evitar sobrescribir con el del body
-      const { documentUrl: _ignored, ...restInvoiceData } = invoiceData;
+      const { documentUrl: _ignored, createdAt: rawCreatedAt, ...restInvoiceData } = invoiceData;
+      const parsedCreatedAt = parseInvoiceDate(rawCreatedAt);
 
       const updatePayload = {
         ...restInvoiceData,
+        ...(parsedCreatedAt ? { createdAt: parsedCreatedAt } : {}),
         documentUrl
       };
 
@@ -460,14 +495,22 @@ export class InvoiceService {
       const bogotaNow = new Date(Date.now() - 5 * 60 * 60 * 1000);
       const currentYear = bogotaNow.getUTCFullYear();
       const currentMonth = bogotaNow.getUTCMonth() + 1;
-      const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
-      const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+      const defaultPreviousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+      const defaultPreviousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+
+      const hasCustomPeriod = request.year !== undefined || request.month !== undefined;
+      const targetYear = hasCustomPeriod
+        ? (request.year ?? currentYear)
+        : defaultPreviousYear;
+      const targetMonth = hasCustomPeriod
+        ? (request.month ?? null)
+        : defaultPreviousMonth;
 
       const kpis = await this.invoiceRepository.getBillingKpis({
         currentYear,
         currentMonth,
-        previousYear,
-        previousMonth,
+        previousYear: targetYear,
+        previousMonth: targetMonth,
         idCostCenterProject: request.idCostCenterProject,
       });
 
@@ -475,8 +518,8 @@ export class InvoiceService {
         ...kpis,
         currentYear,
         currentMonth,
-        previousYear,
-        previousMonth,
+        previousYear: targetYear,
+        previousMonth: targetMonth,
       });
     } catch (err: unknown) {
       console.error("Error calculating invoice billing KPIs:", err);
@@ -486,8 +529,8 @@ export class InvoiceService {
     }
   };
 
-  private buildFindAllFilter(request: FindAllDTO): Record<string, unknown> {
-    const filter: Record<string, unknown> = {};
+  private buildFindAllFilter(request: FindAllDTO): Record<string | symbol, unknown> {
+    const filter: Record<string | symbol, unknown> = {};
 
     if (request.idCostCenterProject) {
       filter.idCostCenterProject = request.idCostCenterProject;
@@ -501,6 +544,17 @@ export class InvoiceService {
       filter.invoice = {
         [Op.like]: `%${request.invoice}%`
       };
+    }
+
+    const dateConditions: unknown[] = [];
+    if (request.year !== undefined) {
+      dateConditions.push(where(fn("YEAR", col("Invoice.createdAt")), request.year));
+    }
+    if (request.month !== undefined) {
+      dateConditions.push(where(fn("MONTH", col("Invoice.createdAt")), request.month));
+    }
+    if (dateConditions.length > 0) {
+      filter[Op.and] = dateConditions;
     }
 
     return filter;

@@ -1,4 +1,5 @@
 import { Application, Router } from "express";
+import { verifyToken } from "../../middlewares";
 import { costCenterController } from "./cost-center.controller";
 
 export function costCenterRoutes(app: Application): void {
@@ -8,6 +9,12 @@ export function costCenterRoutes(app: Application): void {
   router.get("/v1/cost-center", costCenterController.findAll);
   router.get("/v1/cost-center/contact", costCenterController.findAllCostCenterContact);
   router.get("/v1/cost-center/project", costCenterController.findAllCostCenterProject);
+  router.get("/v1/cost-center/project/active", costCenterController.findAllActiveCostCenterProject);
+  router.get(
+    "/v1/cost-center/project/active-for-invoice",
+    [verifyToken],
+    costCenterController.findAllActiveCostCenterProjectForInvoice
+  );
   router.get("/v1/cost-center/project/item", costCenterController.findAllProjectItem);
   router.get("/v1/cost-center/project/item/by-contract", costCenterController.findProjectItemsByContract);
   router.get("/v1/cost-center/project/list-contract", costCenterController.listProjectContracts);
@@ -318,6 +325,90 @@ export function costCenterRoutes(app: Application): void {
  *             schema:
  *               $ref: '#/components/schemas/failedResponse'
 */
+
+/**
+ * @openapi
+ * /v1/cost-center/project/active-for-invoice:
+ *   get:
+ *     tags: [Cost Center]
+ *     summary: Find active cost center projects plus all projects of a specific cost center (default idCostCenter=22)
+ *     description: Returns projects with an active revenue center (idRevenueCenterStatus = 1) plus all projects belonging to includeCostCenterId (default 22) for the invoice modal
+ *     parameters:
+ *       - in: query
+ *         name: includeCostCenterId
+ *         schema:
+ *           type: integer
+ *           default: 22
+ *         description: Additional cost center ID whose projects are always included regardless of revenue center status
+ *       - in: query
+ *         name: idCostCenter
+ *         schema:
+ *           type: integer
+ *         description: Optional cost center filter
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *         description: Page number
+ *       - in: query
+ *         name: pageSize
+ *         schema:
+ *           type: integer
+ *         description: Number of items per page (-1 returns all matching projects)
+ *     responses:
+ *       200:
+ *         description: List of active projects plus all projects from includeCostCenterId
+ *       400:
+ *         description: Bad request
+ *       401:
+ *         description: Unauthorized
+ *       500:
+ *         description: Internal server error
+ */
+
+/**
+ * @openapi
+ * /v1/cost-center/project/active:
+ *   get:
+ *     tags: [Cost Center]
+ *     summary: Find active cost center projects (idRevenueCenterStatus = 1)
+ *     description: Returns cost center projects that have an active revenue center (idRevenueCenterStatus = 1)
+ *     parameters:
+ *       - in: query
+ *         name: idCostCenter
+ *         schema:
+ *           type: integer
+ *         description: ID of the cost center
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *         description: Page number
+ *       - in: query
+ *         name: pageSize
+ *         schema:
+ *           type: integer
+ *         description: Number of items per page (-1 returns all active projects)
+ *       - in: query
+ *         name: name
+ *         schema:
+ *           type: string
+ *         description: Name filter
+ *       - in: query
+ *         name: location
+ *         schema:
+ *           type: string
+ *         description: Location filter
+ *     responses:
+ *       200:
+ *         description: List of active cost center projects
+ *       500:
+ *         description: Internal server error
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/failedResponse"
+ */
 
 /**
  * @openapi

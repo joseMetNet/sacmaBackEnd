@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
-import { Op } from "sequelize";
+import { fn, literal, Op, where } from "sequelize";
 import { dbConnection } from "../../config/database";
 import { CustomError, deleteFile, uploadFile } from "../../utils";
 import { BuildResponse } from "../../utils/build-response";
@@ -65,6 +65,26 @@ export function joinSpanishItemNames(names: string[]): string {
   const conjunction = /^(?:h)?[ií](?!e|a)/i.test(last) ? "e" : "y";
   if (clean.length === 2) return `${clean[0]} ${conjunction} ${last}`;
   return `${clean.slice(0, -1).join(", ")} ${conjunction} ${last}`;
+}
+
+export function parseIssueDateToUtcDate(
+  issueDate?: string | Date | null,
+  fallback: Date = new Date()
+): Date {
+  if (!issueDate) return fallback;
+  if (issueDate instanceof Date) {
+    return Number.isNaN(issueDate.getTime()) ? fallback : issueDate;
+  }
+  const match = String(issueDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    // 12:00 UTC = 07:00 America/Bogota so formatSpanishDate (UTC-5) preserves exact calendar date
+    return new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
+  }
+  const parsed = new Date(issueDate);
+  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
 }
 
 export class CollectionAccountService {
@@ -133,7 +153,13 @@ export class CollectionAccountService {
       const filter = this.buildFindAllFilter(request);
       const { limit, offset, page, pageSize } = this.getPagination(request);
 
-      const data = await this.repository.findAll(filter, limit, offset);
+      const data = await this.repository.findAll(
+        filter,
+        limit,
+        offset,
+        request.sortBy,
+        request.sortDirection
+      );
       const rows = data.rows.map((row) => {
         const plain = row.toJSON() as Record<string, unknown>;
         return {
@@ -232,18 +258,26 @@ export class CollectionAccountService {
         resolvedItemNames = joinSpanishItemNames(contractItems);
       }
 
-      const clientName = client?.name?.trim() || "";
-      const clientNit = client?.nit?.trim() || "";
+      const clientName = dto.client?.trim() || client?.name?.trim() || "";
+      const clientNit = dto.nit?.trim() || client?.nit?.trim() || "";
       const projectName = project.name?.trim() || "";
       const percentageStr =
         dto.percentage !== undefined && dto.percentage !== null ? String(dto.percentage) : null;
 
+      let conceptType: string | null = null;
+      if (dto.idExpenditureType) {
+        const expType = await this.repository.findExpenditureTypeById(dto.idExpenditureType);
+        conceptType = expType?.expenditureType?.trim() || null;
+      }
+
       const now = new Date();
+      const issueDateStr = dto.issueDate?.trim() || null;
+      const pdfDate = parseIssueDateToUtcDate(issueDateStr, now);
 
       // Generate PDF and upload to Azure Blob Storage
       tempPdfPath = await this.pdfService.generatePdfToTempFile({
         consecutive,
-        date: now,
+        date: pdfDate,
         client: clientName,
         nit: clientNit,
         contract: trimmedContract,
@@ -251,6 +285,7 @@ export class CollectionAccountService {
         city: project.location,
         advance: dto.advance,
         percentage: percentageStr,
+        conceptType,
         itemNames: resolvedItemNames || null,
       });
 
@@ -281,9 +316,11 @@ export class CollectionAccountService {
 
       const created = await this.repository.create(
         {
+          idExpenditureType: dto.idExpenditureType ?? null,
           consecutive,
           consecutiveNumber,
           consecutiveYear,
+          issueDate: issueDateStr,
           idCostCenterProject: dto.idCostCenterProject,
           contract: trimmedContract,
           client: clientName || null,
@@ -344,6 +381,14 @@ export class CollectionAccountService {
         }
       }
 
+      const nextExpenditureTypeId =
+        dto.idExpenditureType !== undefined
+          ? dto.idExpenditureType
+          : existing.idExpenditureType;
+      const nextIssueDate =
+        dto.issueDate !== undefined
+          ? dto.issueDate.trim() || null
+          : existing.issueDate ?? null;
       const nextProjectId = dto.idCostCenterProject ?? existing.idCostCenterProject;
       const nextContract =
         dto.contract !== undefined ? dto.contract.trim() || null : existing.contract;
@@ -355,16 +400,21 @@ export class CollectionAccountService {
         nextProjectId !== existing.idCostCenterProject || nextContract !== existing.contract;
 
       const pdfFieldsChanged =
+        nextExpenditureTypeId !== existing.idExpenditureType ||
         nextConsecutive !== existing.consecutive ||
+        nextIssueDate !== (existing.issueDate ?? null) ||
         projectOrContractChanged ||
+        (dto.client !== undefined && dto.client.trim() !== (existing.client ?? "")) ||
+        (dto.nit !== undefined && dto.nit.trim() !== (existing.nit ?? "")) ||
         nextAdvance !== Number(existing.advance) ||
         nextPercentage !== existing.percentage ||
         (dto.itemNames !== undefined && dto.itemNames.trim() !== (existing.itemNames ?? ""));
 
-      let clientName = existing.client ?? "";
-      let clientNit = existing.nit ?? "";
+      let clientName = dto.client !== undefined ? dto.client.trim() : existing.client ?? "";
+      let clientNit = dto.nit !== undefined ? dto.nit.trim() : existing.nit ?? "";
       let projectName = existing.project ?? "";
       let projectCity: string | null = null;
+      let conceptType: string | null = existing.ExpenditureType?.expenditureType?.trim() || null;
       let resolvedItemNames =
         dto.itemNames !== undefined ? dto.itemNames.trim() : existing.itemNames ?? "";
 
@@ -375,10 +425,18 @@ export class CollectionAccountService {
             message: "Proyecto no encontrado",
           });
         }
-        clientName = projectBundle.client?.name?.trim() || "";
-        clientNit = projectBundle.client?.nit?.trim() || "";
+        clientName =
+          dto.client?.trim() || projectBundle.client?.name?.trim() || existing.client || "";
+        clientNit = dto.nit?.trim() || projectBundle.client?.nit?.trim() || existing.nit || "";
         projectName = projectBundle.project.name?.trim() || "";
         projectCity = projectBundle.project.location ?? null;
+
+        if (nextExpenditureTypeId) {
+          const expType = await this.repository.findExpenditureTypeById(nextExpenditureTypeId);
+          conceptType = expType?.expenditureType?.trim() || null;
+        } else {
+          conceptType = null;
+        }
 
         if (dto.itemNames === undefined && projectOrContractChanged) {
           if (nextContract) {
@@ -395,9 +453,13 @@ export class CollectionAccountService {
 
       let documentUrl = existing.documentUrl;
       if (pdfFieldsChanged) {
+        const pdfDate = parseIssueDateToUtcDate(
+          nextIssueDate,
+          existing.createdAt ? new Date(existing.createdAt) : new Date()
+        );
         tempPdfPath = await this.pdfService.generatePdfToTempFile({
           consecutive: nextConsecutive,
-          date: existing.createdAt ? new Date(existing.createdAt) : new Date(),
+          date: pdfDate,
           client: clientName,
           nit: clientNit,
           contract: nextContract,
@@ -405,6 +467,7 @@ export class CollectionAccountService {
           city: projectCity,
           advance: nextAdvance,
           percentage: nextPercentage,
+          conceptType,
           itemNames: resolvedItemNames || null,
         });
 
@@ -445,9 +508,11 @@ export class CollectionAccountService {
       const parsedParts = parseConsecutiveParts(nextConsecutive, fallbackYear);
 
       await this.repository.update(dto.idCollectionAccount, {
+        idExpenditureType: nextExpenditureTypeId ?? null,
         consecutive: nextConsecutive,
         consecutiveNumber: parsedParts.consecutiveNumber,
         consecutiveYear: parsedParts.consecutiveYear,
+        issueDate: nextIssueDate,
         idCostCenterProject: nextProjectId,
         contract: nextContract,
         client: clientName || null,
@@ -509,8 +574,10 @@ export class CollectionAccountService {
     }
   };
 
-  private buildFindAllFilter(request: FindAllCollectionAccountDTO): Record<string, unknown> {
-    const filter: Record<string, unknown> = {};
+  private buildFindAllFilter(
+    request: FindAllCollectionAccountDTO
+  ): Record<string | symbol, unknown> {
+    const filter: Record<string | symbol, unknown> = {};
 
     if (request.idCostCenterProject) {
       filter.idCostCenterProject = request.idCostCenterProject;
@@ -528,6 +595,20 @@ export class CollectionAccountService {
       filter.consecutive = {
         [Op.like]: `%${request.consecutive}%`,
       };
+    }
+
+    const dateConditions: unknown[] = [];
+    const effectiveDateExpr = literal(
+      "COALESCE(CAST([CollectionAccount].[issueDate] AS DATETIME2), [CollectionAccount].[createdAt])"
+    );
+    if (request.year !== undefined) {
+      dateConditions.push(where(fn("YEAR", effectiveDateExpr), request.year));
+    }
+    if (request.month !== undefined) {
+      dateConditions.push(where(fn("MONTH", effectiveDateExpr), request.month));
+    }
+    if (dateConditions.length > 0) {
+      filter[Op.and] = dateConditions;
     }
 
     return filter;

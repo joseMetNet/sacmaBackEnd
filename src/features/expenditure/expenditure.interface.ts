@@ -42,13 +42,21 @@ export interface CreateExpenditureItemDTO {
   createdAt?: string;
 }
 
+export interface FindAllExpenditureTypeDTO {
+  idExpenditureCategory?: number;
+  categoryCode?: string;
+  categoryCodes?: string;
+}
+
 export interface CreateExpenditureTypeDTO {
   expenditureType: string;
+  idExpenditureCategory?: number | null;
 }
 
 export interface UpdateExpenditureTypeDTO {
   idExpenditureType: number;
   expenditureType: string;
+  idExpenditureCategory?: number | null;
 }
 
 export interface UpdateDTO {

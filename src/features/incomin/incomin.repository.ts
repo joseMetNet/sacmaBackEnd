@@ -1,4 +1,4 @@
-import { QueryTypes } from "sequelize";
+import { literal, Order, QueryTypes } from "sequelize";
 import { dbConnection } from "../../config";
 import { CostCenterProject } from "../cost-center";
 import { ExpenditureItem } from "../expenditure/expenditure-item.model";
@@ -15,8 +15,26 @@ export class IncominRepository {
   async findAll(
     limit: number,
     offset: number,
-    filter: { [key: string]: any }
+    filter: { [key: string]: any },
+    sortBy?: "idIncome" | "date",
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc"
   ) {
+    const direction: "ASC" | "DESC" =
+      sortDirection?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    let order: Order = [["createdAt", "DESC"]];
+    if (sortBy === "idIncome") {
+      order = [["idIncome", direction]];
+    } else if (sortBy === "date") {
+      order = [
+        [
+          literal("COALESCE([Incomin].[refundRequestDate], [Incomin].[createdAt])"),
+          direction,
+        ],
+        ["idIncome", direction],
+      ];
+    }
+
     return Incomin.findAndCountAll({
       include: [
         {
@@ -39,7 +57,7 @@ export class IncominRepository {
       limit,
       offset,
       where: filter,
-      order: [["createdAt", "DESC"]],
+      order,
     });
   }
 

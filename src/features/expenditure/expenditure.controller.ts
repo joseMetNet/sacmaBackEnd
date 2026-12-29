@@ -47,8 +47,33 @@ export class ExpenditureController {
     });
   };
 
+  findAllExpenditureCategories = async (_req: Request, res: Response): Promise<void> => {
+    const response = await this.expenditureService.findAllExpenditureCategories();
+    res.status(response.code).json({
+      status: response.status,
+      data: response.data
+    });
+  };
+
   findAllExpenditureType = async (req: Request, res: Response): Promise<void> => {
-    const response = await this.expenditureService.findAllExpenditureType();
+    const request = schemas.findAllExpenditureTypeSchema.safeParse(req.query);
+    if (!request.success) {
+      res.status(StatusCode.BadRequest).json({
+        status: StatusValue.Failed,
+        data: { error: formatZodError(request.error) }
+      });
+      return;
+    }
+
+    const response = await this.expenditureService.findAllExpenditureType(request.data);
+    res.status(response.code).json({
+      status: response.status,
+      data: response.data
+    });
+  };
+
+  findCollectionAccountExpenditureTypes = async (_req: Request, res: Response): Promise<void> => {
+    const response = await this.expenditureService.findCollectionAccountExpenditureTypes();
     res.status(response.code).json({
       status: response.status,
       data: response.data

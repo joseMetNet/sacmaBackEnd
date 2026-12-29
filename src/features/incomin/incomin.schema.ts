@@ -6,7 +6,9 @@ export const findAllSchema = z.object({
     idExpenditureType: z.coerce.number().optional(),
     idCostCenterProject: z.coerce.number().optional(),
     month: z.coerce.number().optional(),
-    year: z.coerce.number().optional()
+    year: z.coerce.number().optional(),
+    sortBy: z.enum(["idIncome", "date"]).optional(),
+    sortDirection: z.enum(["ASC", "DESC", "asc", "desc"]).optional(),
 });
 
 export const findAllExpenditureItemSchema = z.object({

@@ -2,6 +2,7 @@
 // Este archivo debe ser importado después de que todos los modelos estén inicializados
 
 import { ExpenditureType } from "../features/expenditure/expendityre-type.model";
+import { ExpenditureCategory } from "../features/expenditure/expenditure-category.model";
 import { CostCenterProject } from "../features/cost-center/cost-center-project.model";
 import { Invoice } from "../features/invoice/invoice.model";
 import { IncomeDiscountInvoice } from "../features/incomeDiscountsInvoice/incomeDiscountsInvoice.model";
@@ -25,6 +26,19 @@ export function setupModelRelations() {
   ExpenditureType.hasMany(IncomeDiscountInvoice, {
     foreignKey: "idExpenditureType",
     as: "incomeDiscountInvoices",
+  });
+
+  // Un ExpenditureType pertenece a una ExpenditureCategory (1:N)
+  ExpenditureType.belongsTo(ExpenditureCategory, {
+    foreignKey: "idExpenditureCategory",
+    targetKey: "idExpenditureCategory",
+    as: "ExpenditureCategory",
+  });
+
+  ExpenditureCategory.hasMany(ExpenditureType, {
+    foreignKey: "idExpenditureCategory",
+    sourceKey: "idExpenditureCategory",
+    as: "expenditureTypes",
   });
 
   // Un CostCenterProject puede tener muchos IncomeDiscountInvoice

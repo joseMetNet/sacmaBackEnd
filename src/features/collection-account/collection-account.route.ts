@@ -89,6 +89,14 @@ export function collectionAccountRoutes(app: Application): void {
  *         name: consecutive
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: year
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: month
+ *         schema:
+ *           type: integer
  *     responses:
  *       200:
  *         description: List of collection accounts
@@ -157,14 +165,27 @@ export function collectionAccountRoutes(app: Application): void {
  *               - idCostCenterProject
  *               - advance
  *             properties:
+ *               idExpenditureType:
+ *                 type: integer
+ *                 example: 63
  *               consecutive:
  *                 type: string
  *                 example: "063-2026"
+ *               issueDate:
+ *                 type: string
+ *                 format: date
+ *                 example: "2026-12-21"
  *               idCostCenterProject:
  *                 type: integer
  *               contract:
  *                 type: string
  *                 example: "CO-132091"
+ *               client:
+ *                 type: string
+ *                 example: "AMARILO S.A.S."
+ *               nit:
+ *                 type: string
+ *                 example: "800.185.295-1"
  *               advance:
  *                 type: number
  *                 example: 83239714.71
@@ -203,11 +224,20 @@ export function collectionAccountRoutes(app: Application): void {
  *             properties:
  *               idCollectionAccount:
  *                 type: integer
+ *               idExpenditureType:
+ *                 type: integer
  *               consecutive:
  *                 type: string
+ *               issueDate:
+ *                 type: string
+ *                 format: date
  *               idCostCenterProject:
  *                 type: integer
  *               contract:
+ *                 type: string
+ *               client:
+ *                 type: string
+ *               nit:
  *                 type: string
  *               advance:
  *                 type: number

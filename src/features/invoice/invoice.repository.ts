@@ -4,7 +4,7 @@ import { CostCenterProject } from "../cost-center/cost-center-project.model";
 import { InvoiceProjectItem } from "./invoice-project-item.model";
 import { isPipelineLike } from "@azure/storage-blob";
 import { dbConnection } from "../../config";
-import { literal, Op, QueryTypes } from "sequelize";
+import { literal, Op, QueryTypes, WhereOptions } from "sequelize";
 
 export class InvoiceRepository {
   constructor() { }
@@ -41,16 +41,30 @@ export class InvoiceRepository {
   }
 
   async findAll(
-    filter: { [key: string]: any },
+    filter: WhereOptions,
     limit: number,
-    offset: number
+    offset: number,
+    sortBy?: "invoice" | "createdAt" | "status",
+    sortDirection?: "ASC" | "DESC" | "asc" | "desc"
   ): Promise<{ rows: Invoice[], count: number }> {
+    const direction: "ASC" | "DESC" =
+      sortDirection?.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+    let order: any = [["idInvoice", "DESC"]];
+    if (sortBy === "invoice") {
+      order = [["invoice", direction], ["idInvoice", direction]];
+    } else if (sortBy === "createdAt") {
+      order = [["createdAt", direction], ["idInvoice", direction]];
+    } else if (sortBy === "status") {
+      order = [["idInvoiceStatus", direction], ["idInvoice", direction]];
+    }
+
     const queryOptions: any = {
       include: [{ all: true }],
       nest: true,
       where: filter,
       distinct: true,
-      order: [["idInvoice", "DESC"]]
+      order
     };
 
     if (limit > 0) {
@@ -208,7 +222,7 @@ export class InvoiceRepository {
     currentYear: number;
     currentMonth: number;
     previousYear: number;
-    previousMonth: number;
+    previousMonth: number | null;
     idCostCenterProject?: number;
   }): Promise<{
     registeredInvoicesCount: number;
@@ -218,11 +232,18 @@ export class InvoiceRepository {
     previousMonthCount: number;
     annualBilling: number;
     annualCount: number;
+    minYear: number | null;
+    maxYear: number | null;
   }> {
     const projectFilterSql =
       params.idCostCenterProject !== undefined
         ? "WHERE i.idCostCenterProject = :idCostCenterProject"
         : "";
+
+    const previousPeriodCondition =
+      params.previousMonth !== null
+        ? "YEAR(createdAt) = :previousYear AND MONTH(createdAt) = :previousMonth"
+        : "YEAR(createdAt) = :previousYear";
 
     const query = `
       WITH InvoiceTotals AS (
@@ -250,10 +271,12 @@ export class InvoiceRepository {
         COUNT(*) AS registeredInvoicesCount,
         ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear AND MONTH(createdAt) = :currentMonth THEN invoiceTotal ELSE 0 END), 0) AS currentMonthBilling,
         ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear AND MONTH(createdAt) = :currentMonth THEN 1 ELSE 0 END), 0) AS currentMonthCount,
-        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :previousYear AND MONTH(createdAt) = :previousMonth THEN invoiceTotal ELSE 0 END), 0) AS previousMonthBilling,
-        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :previousYear AND MONTH(createdAt) = :previousMonth THEN 1 ELSE 0 END), 0) AS previousMonthCount,
+        ISNULL(SUM(CASE WHEN ${previousPeriodCondition} THEN invoiceTotal ELSE 0 END), 0) AS previousMonthBilling,
+        ISNULL(SUM(CASE WHEN ${previousPeriodCondition} THEN 1 ELSE 0 END), 0) AS previousMonthCount,
         ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear THEN invoiceTotal ELSE 0 END), 0) AS annualBilling,
-        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear THEN 1 ELSE 0 END), 0) AS annualCount
+        ISNULL(SUM(CASE WHEN YEAR(createdAt) = :currentYear THEN 1 ELSE 0 END), 0) AS annualCount,
+        MIN(YEAR(createdAt)) AS minYear,
+        MAX(YEAR(createdAt)) AS maxYear
       FROM InvoiceTotals;
     `;
 
@@ -265,6 +288,8 @@ export class InvoiceRepository {
       previousMonthCount: number;
       annualBilling: number;
       annualCount: number;
+      minYear: number | null;
+      maxYear: number | null;
     };
 
     const [row] = await dbConnection.query<KpiRow>(query, {
@@ -272,13 +297,18 @@ export class InvoiceRepository {
         currentYear: params.currentYear,
         currentMonth: params.currentMonth,
         previousYear: params.previousYear,
-        previousMonth: params.previousMonth,
+        ...(params.previousMonth !== null
+          ? { previousMonth: params.previousMonth }
+          : {}),
         ...(params.idCostCenterProject !== undefined
           ? { idCostCenterProject: params.idCostCenterProject }
           : {}),
       },
       type: QueryTypes.SELECT,
     });
+
+    const parsedMinYear = row?.minYear != null ? Number(row.minYear) : null;
+    const parsedMaxYear = row?.maxYear != null ? Number(row.maxYear) : null;
 
     return {
       registeredInvoicesCount: Number(row?.registeredInvoicesCount ?? 0),
@@ -288,6 +318,8 @@ export class InvoiceRepository {
       previousMonthCount: Number(row?.previousMonthCount ?? 0),
       annualBilling: Number(row?.annualBilling ?? 0),
       annualCount: Number(row?.annualCount ?? 0),
+      minYear: parsedMinYear && Number.isFinite(parsedMinYear) ? parsedMinYear : null,
+      maxYear: parsedMaxYear && Number.isFinite(parsedMaxYear) ? parsedMaxYear : null,
     };
   }
 

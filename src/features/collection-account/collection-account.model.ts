@@ -1,13 +1,16 @@
 import { DataTypes, Model } from "sequelize";
 import { dbConnection } from "../../config";
 import { CostCenterProject } from "../cost-center/cost-center-project.model";
+import { ExpenditureType } from "../expenditure/expendityre-type.model";
 import { InvoiceStatus } from "../invoice/invoice-status.model";
 
 export class CollectionAccount extends Model {
   declare idCollectionAccount: number;
+  declare idExpenditureType: number | null;
   declare consecutive: string;
   declare consecutiveNumber: number | null;
   declare consecutiveYear: number | null;
+  declare issueDate: string | null;
   declare idCostCenterProject: number;
   declare contract: string | null;
   declare client: string | null;
@@ -21,6 +24,7 @@ export class CollectionAccount extends Model {
   declare documentUrl: string | null;
   declare createdAt: Date;
   declare updatedAt: Date;
+  declare ExpenditureType?: ExpenditureType | null;
 }
 
 CollectionAccount.init(
@@ -29,6 +33,10 @@ CollectionAccount.init(
       type: DataTypes.INTEGER,
       autoIncrement: true,
       primaryKey: true,
+    },
+    idExpenditureType: {
+      type: DataTypes.SMALLINT,
+      allowNull: true,
     },
     consecutive: {
       type: DataTypes.STRING(64),
@@ -40,6 +48,10 @@ CollectionAccount.init(
     },
     consecutiveYear: {
       type: DataTypes.SMALLINT,
+      allowNull: true,
+    },
+    issueDate: {
+      type: DataTypes.DATEONLY,
       allowNull: true,
     },
     idCostCenterProject: {
@@ -113,4 +125,10 @@ CollectionAccount.hasOne(CostCenterProject, {
 CollectionAccount.hasOne(InvoiceStatus, {
   foreignKey: "idInvoiceStatus",
   sourceKey: "idInvoiceStatus",
+});
+
+CollectionAccount.belongsTo(ExpenditureType, {
+  foreignKey: "idExpenditureType",
+  targetKey: "idExpenditureType",
+  as: "ExpenditureType",
 });
